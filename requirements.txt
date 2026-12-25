@@ -1,0 +1,2 @@
+# HabitTracker uses only the Python 3.11+ standard library (sqlite3, http.server, json, pathlib).
+# No external third-party packages are required.
