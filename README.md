@@ -14,7 +14,7 @@ Habbit-trecker/
 ├── habit_tracker/
 │   ├── __init__.py
 │   ├── config.py        # Paths, server defaults, valid states/types
-│   ├── db.py            # SQLite schema, first-launch seed data, CRUD
+│   ├── db.py            # SQLite schema and CRUD
 │   ├── analytics.py     # Streak & rate calculations (Build vs. Quit)
 │   └── server.py        # Local HTTP server & JSON REST API
 ├── static/
