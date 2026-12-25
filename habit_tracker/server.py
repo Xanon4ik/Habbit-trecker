@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 import json
+import hashlib
+import hmac
 import mimetypes
+import os
 import socket
+import time
+from http.cookies import SimpleCookie
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -31,17 +36,20 @@ class HabitRequestHandler(BaseHTTPRequestHandler):
 
     db_path: Path = DB_PATH
     static_dir: Path = STATIC_DIR
+    session_cookie = "habit_session"
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
         """Suppress noisy default stderr logging for cleaner console output."""
         return
 
-    def _send_json(self, status: int, payload: Any) -> None:
+    def _send_json(self, status: int, payload: Any, headers: dict[str, str] | None = None) -> None:
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
@@ -51,6 +59,34 @@ class HabitRequestHandler(BaseHTTPRequestHandler):
             return {}
         raw = self.rfile.read(length).decode("utf-8")
         return json.loads(raw) if raw else {}
+
+    def _app_password(self) -> str:
+        return os.environ.get("HABIT_APP_PASSWORD", "")
+
+    def _session_value(self, expires: int) -> str:
+        password = self._app_password().encode("utf-8")
+        signature = hmac.new(password, str(expires).encode("ascii"), hashlib.sha256).hexdigest()
+        return f"{expires}.{signature}"
+
+    def _has_valid_session(self) -> bool:
+        password = self._app_password()
+        if not password:
+            return True
+        cookie = SimpleCookie()
+        try:
+            cookie.load(self.headers.get("Cookie", ""))
+            value = cookie[self.session_cookie].value
+            expiry_text, signature = value.split(".", 1)
+            expiry = int(expiry_text)
+        except (KeyError, ValueError):
+            return False
+        return expiry > int(time.time()) and hmac.compare_digest(signature, self._session_value(expiry).split(".", 1)[1])
+
+    def _require_session(self) -> bool:
+        if self._has_valid_session():
+            return True
+        self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Enter your app password to continue."})
+        return False
 
     def _serve_static(self, rel_path: str) -> None:
         clean_rel = "index.html" if rel_path in ("", "/") else rel_path.lstrip("/")
@@ -72,6 +108,9 @@ class HabitRequestHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
 
+        if path.startswith("/api/") and not self._require_session():
+            return
+
         if path == "/api/network":
             lan_ip = _get_lan_ip()
             port = self.server.server_port
@@ -83,15 +122,6 @@ class HabitRequestHandler(BaseHTTPRequestHandler):
                     "lan_url": f"http://{lan_ip}:{port}",
                 },
             )
-            return
-
-        if path == "/api/habits/reorder":
-            ids = body.get("ids")
-            if not isinstance(ids, list):
-                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "ids must be a list"})
-                return
-            reorder_habits([int(x) for x in ids], self.db_path)
-            self._send_json(HTTPStatus.OK, {"ok": True})
             return
 
         if path == "/api/habits":
@@ -138,6 +168,24 @@ class HabitRequestHandler(BaseHTTPRequestHandler):
             body = self._read_json()
         except json.JSONDecodeError:
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid JSON body"})
+            return
+
+        if path == "/api/login":
+            configured_password = self._app_password()
+            provided_password = str(body.get("password", ""))
+            if not configured_password or not hmac.compare_digest(provided_password, configured_password):
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Incorrect app password."})
+                return
+            expires = int(time.time()) + 30 * 24 * 60 * 60
+            secure = "; Secure" if self.headers.get("X-Forwarded-Proto", "").lower() == "https" else ""
+            self._send_json(
+                HTTPStatus.OK,
+                {"ok": True},
+                {"Set-Cookie": f"{self.session_cookie}={self._session_value(expires)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000{secure}"},
+            )
+            return
+
+        if path.startswith("/api/") and not self._require_session():
             return
 
         if path == "/api/network":
@@ -272,6 +320,8 @@ def _get_lan_ip() -> str:
 
 def run_server(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT, db_path: Path = DB_PATH) -> ThreadingHTTPServer:
     """Initialize SQLite and create a configured ThreadingHTTPServer."""
+    if os.environ.get("RENDER") and len(os.environ.get("HABIT_APP_PASSWORD", "")) < 12:
+        raise RuntimeError("Set HABIT_APP_PASSWORD to at least 12 characters before deploying the public service.")
     init_db(db_path)
 
     class ConfiguredHandler(HabitRequestHandler):
