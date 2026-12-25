@@ -1024,6 +1024,10 @@ kbd {
   z-index: 50;
 }
 
+.login-card { width: min(420px, calc(100vw - 32px)); }
+.login-card > p { margin: 0 0 12px; }
+.login-error { color: var(--missed); }
+
 .modal-card {
   width: 100%;
   max-width: 500px;

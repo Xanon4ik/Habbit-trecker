@@ -63,6 +63,10 @@
     chartSettingsRemoveBtn: document.getElementById("chartSettingsRemoveBtn"),
     noHabitState: document.getElementById("noHabitState"),
     emptyAddBtn: document.getElementById("emptyAddBtn"),
+    loginModal: document.getElementById("loginModal"),
+    loginForm: document.getElementById("loginForm"),
+    loginPasswordInput: document.getElementById("loginPasswordInput"),
+    loginError: document.getElementById("loginError"),
 
     habitModal: document.getElementById("habitModal"),
     habitModalTitle: document.getElementById("habitModalTitle"),
@@ -127,9 +131,35 @@
       ...options,
     });
     const data = await res.json();
+    if (res.status === 401) {
+      els.loginModal?.classList.remove("hidden");
+      els.loginPasswordInput?.focus();
+      throw new Error(data.error || "Unlock HabitTracker to continue.");
+    }
     if (!res.ok) throw new Error(data.error || "Request failed");
     return data;
   }
+
+  els.loginForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    els.loginError.classList.add("hidden");
+    try {
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: els.loginPasswordInput.value }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not unlock HabitTracker.");
+      els.loginModal.classList.add("hidden");
+      els.loginPasswordInput.value = "";
+      await loadHabits();
+    } catch (error) {
+      els.loginError.textContent = error.message;
+      els.loginError.classList.remove("hidden");
+      els.loginPasswordInput.focus();
+    }
+  });
 
   // Theme (Dark default) & Top Customize UI Menu (Background, Toolbar/Sidebar, New Habit Button)
   function loadCustomUi() {

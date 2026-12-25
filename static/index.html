@@ -84,6 +84,21 @@
     </main>
   </div>
 
+  <div id="loginModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <form id="loginForm" class="modal-card login-card">
+      <div class="modal-header">
+        <h2 id="loginTitle">Unlock HabitTracker</h2>
+      </div>
+      <p class="muted">Enter your app password to open your synced habits.</p>
+      <label class="field">
+        <span>App password</span>
+        <input id="loginPasswordInput" type="password" autocomplete="current-password" required />
+      </label>
+      <p id="loginError" class="login-error hidden" role="alert"></p>
+      <button class="btn btn-primary full-width" type="submit">Unlock</button>
+    </form>
+  </div>
+
   <!-- Add / Edit Habit Modal -->
   <div id="habitModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="habitModalTitle">
     <div class="modal-card">
