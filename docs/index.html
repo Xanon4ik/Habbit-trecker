@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1020" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="HabitTracker" />
+  <title>HabitTracker</title>
+  <link rel="icon" type="image/png" href="./icon.png" />
+  <link rel="apple-touch-icon" href="./icon.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Sidebar Menu -->
+    <aside id="sidebar" class="sidebar" aria-label="Habits menu">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div>
+            <h1>HabitTracker</h1>
+            <span class="brand-sub">All Habits Menu</span>
+          </div>
+        </div>
+        <div class="sidebar-controls">
+          <button id="collapseSidebarBtn" class="btn btn-icon" type="button" title="Hide menu" aria-label="Hide menu">«</button>
+        </div>
+      </div>
+
+      <button id="newHabitBtn" class="btn btn-primary btn-new-habit full-width" type="button" title="Shortcut: Ctrl+N">
+        <span class="new-btn-plus">+</span>
+        <span class="new-btn-text">New Habit <kbd>Ctrl+N</kbd></span>
+      </button>
+
+      <div class="sidebar-nav-tabs" role="tablist" aria-label="Workspace views">
+        <button id="habitsNavBtn" class="btn btn-ghost btn-sm sidebar-tab active" type="button">📋 <span class="tab-label">Habits</span></button>
+        <button id="graficNavBtn" class="btn btn-ghost btn-sm sidebar-tab" type="button">📊 <span class="tab-label">Grafic</span></button>
+      </div>
+
+      <input id="searchInput" class="sidebar-search" type="search" placeholder="Filter habits..." aria-label="Filter habits" />
+
+      <div class="sidebar-section-label">All Habits (<span id="habitCountLabel">0</span>)</div>
+      <div id="sidebarHabitList" class="sidebar-list"></div>
+      <div id="sidebarResizer" class="sidebar-resizer" title="Drag to resize menu" aria-hidden="true"></div>
+    </aside>
+
+    <!-- Main Unified Workspace: One Menu with a Block for Each Habit -->
+    <main class="workspace">
+      <header class="workspace-topbar">
+        <div class="topbar-left">
+          <div>
+            <h2>All Habits</h2>
+            <span id="todayDateDisplay" class="muted"></span>
+          </div>
+        </div>
+        <div class="workspace-actions">
+          <button id="topNewHabitBtn" class="btn btn-primary btn-new-habit btn-square" type="button" title="Create New Habit (Ctrl+N)" aria-label="Create New Habit">+</button>
+          <button id="quickViewSwitchBtn" class="btn btn-ghost btn-square" type="button" title="Open Grafic" aria-label="Switch between Tables and Grafic">📊</button>
+          <button id="installAppBtn" class="btn btn-primary btn-sm hidden" type="button">📲 Install App</button>
+          <button id="settingsToggleBtn" class="btn btn-ghost btn-sm" type="button">⚙️ Settings</button>
+        </div>
+      </header>
+
+      <div id="habitBlocksContainer" class="habit-blocks-grid"></div>
+
+      <section id="graficView" class="grafic-view hidden" aria-label="Progress charts">
+        <div id="restoreChartsBar" class="hidden" style="display:flex;justify-content:flex-end;">
+          <button id="restoreChartsBtn" class="btn btn-ghost btn-sm" type="button" title="Restore removed charts">↺ Restore Hidden Charts</button>
+        </div>
+
+        <div class="grafic-card">
+          <h3>Per-Habit Progress</h3>
+          <div id="habitProgressBars" class="grafic-bars-list"></div>
+        </div>
+
+        <div id="perHabitChartsGrid" class="per-habit-charts-grid"></div>
+      </section>
+
+      <div id="noHabitState" class="empty-workspace hidden">
+        <h2>Create new habbit</h2>
+        <button id="emptyAddBtn" class="btn btn-primary btn-new-habit btn-square empty-plus-btn" type="button" title="Create new habbit" aria-label="Create new habbit">+</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- Add / Edit Habit Modal -->
+  <div id="habitModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="habitModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="habitModalTitle">New Habit</h2>
+        <button id="closeHabitModalBtn" class="btn btn-icon" type="button" aria-label="Close">✕</button>
+      </div>
+      <form id="habitForm" class="modal-form">
+        <input type="hidden" id="habitIdInput" />
+
+        <label class="field">
+          <span>Name *</span>
+          <input id="habitNameInput" type="text" maxlength="80" placeholder="e.g., Morning Run" required />
+        </label>
+
+        <label class="field">
+          <span>Description (optional)</span>
+          <input id="habitDescInput" type="text" maxlength="160" placeholder="e.g., 5km around the park" />
+        </label>
+
+        <div class="field-row">
+          <label class="field">
+            <span>Habit Type</span>
+            <select id="habitTypeInput">
+              <option value="build">Build / Maintain</option>
+              <option value="quit">Quit / Abstain</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span>Start Date</span>
+            <input id="habitStartInput" type="date" required />
+          </label>
+        </div>
+
+        <div class="field">
+          <span>Target Frequency</span>
+          <select id="habitFreqModeInput">
+            <option value="daily">Daily (Every day)</option>
+            <option value="weekdays">Weekdays (Mon–Fri)</option>
+            <option value="custom">Custom Weekdays</option>
+          </select>
+          <div id="customDaysRow" class="weekday-chips hidden">
+            <label><input type="checkbox" value="0" checked /> Mon</label>
+            <label><input type="checkbox" value="1" checked /> Tue</label>
+            <label><input type="checkbox" value="2" checked /> Wed</label>
+            <label><input type="checkbox" value="3" checked /> Thu</label>
+            <label><input type="checkbox" value="4" checked /> Fri</label>
+            <label><input type="checkbox" value="5" /> Sat</label>
+            <label><input type="checkbox" value="6" /> Sun</label>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <span>Emoji (type or pick)</span>
+            <div class="emoji-row">
+              <input id="habitEmojiInput" class="emoji-input" type="text" maxlength="8" value="⭐" required />
+              <div id="emojiQuickGrid" class="emoji-quick">
+                <button type="button" class="emoji-btn">💧</button>
+                <button type="button" class="emoji-btn">🏃</button>
+                <button type="button" class="emoji-btn">📚</button>
+                <button type="button" class="emoji-btn">🧘</button>
+                <button type="button" class="emoji-btn">🍬</button>
+                <button type="button" class="emoji-btn">💻</button>
+                <button type="button" class="emoji-btn">🔥</button>
+                <button type="button" class="emoji-btn">🥗</button>
+                <button type="button" class="emoji-btn">😴</button>
+                <button type="button" class="emoji-btn">🎸</button>
+                <button type="button" class="emoji-btn">💰</button>
+                <button type="button" class="emoji-btn">🧹</button>
+                <button type="button" class="emoji-btn">✍️</button>
+                <button type="button" class="emoji-btn">🧠</button>
+                <button type="button" class="emoji-btn">🏋️</button>
+                <button type="button" class="emoji-btn">🚴</button>
+                <button type="button" class="emoji-btn">🚶</button>
+                <button type="button" class="emoji-btn">🍎</button>
+                <button type="button" class="emoji-btn">☕</button>
+                <button type="button" class="emoji-btn">🚭</button>
+                <button type="button" class="emoji-btn">🎯</button>
+                <button type="button" class="emoji-btn">⏰</button>
+                <button type="button" class="emoji-btn">📝</button>
+                <button type="button" class="emoji-btn">🎨</button>
+                <button type="button" class="emoji-btn">🎵</button>
+                <button type="button" class="emoji-btn">🌅</button>
+                <button type="button" class="emoji-btn">💊</button>
+                <button type="button" class="emoji-btn">⭐</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>Custom Color</span>
+            <div class="color-row">
+              <input id="habitColorPicker" type="color" value="#6366f1" aria-label="Color picker" />
+              <input id="habitColorHex" class="hex-input" type="text" maxlength="7" value="#6366F1" aria-label="Hex color" />
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="cancelHabitModalBtn" class="btn btn-ghost" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">Save Habit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Day Entry Modal -->
+  <div id="entryModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="entryModalTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="entryModalTitle">Update Day</h2>
+        <button id="closeEntryModalBtn" class="btn btn-icon" type="button" aria-label="Close">✕</button>
+      </div>
+      <form id="entryForm" class="modal-form">
+        <input type="hidden" id="entryHabitIdInput" />
+        <input type="hidden" id="entryDateInput" />
+        <p id="entryDateLabel" class="muted"></p>
+
+        <div class="field">
+          <span>State</span>
+          <div id="entryStateChoices" class="state-choices">
+            <button type="button" class="state-pill" data-state="done">✓ Done</button>
+            <button type="button" class="state-pill" data-state="missed">✕ Missed</button>
+            <button type="button" class="state-pill" data-state="skipped">↷ Skipped</button>
+            <button type="button" class="state-pill" data-state="relapse">⚠ Relapse</button>
+            <button type="button" class="state-pill clear" data-state="">Clear</button>
+          </div>
+        </div>
+
+        <label class="field">
+          <span>Note (optional, useful for relapses)</span>
+          <input id="entryNoteInput" type="text" maxlength="160" placeholder="Add a short note..." />
+        </label>
+
+        <div class="modal-actions">
+          <button id="cancelEntryModalBtn" class="btn btn-ghost" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">Save Day</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Settings Centered Modal -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="settingsModalTitle">⚙️ Settings</h2>
+        <button id="closeSettingsModalBtn" class="btn btn-icon" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-form">
+        <div class="customize-title">View &amp; Phone</div>
+        <div class="settings-btn-row">
+          <button id="phoneModeBtn" class="btn btn-ghost btn-sm" type="button">📱 Phone View</button>
+        </div>
+        <div class="settings-btn-row">
+          <button id="expandAllBtn" class="btn btn-ghost btn-sm" type="button">⤢ Expand All</button>
+          <button id="themeToggleBtn" class="btn btn-ghost btn-sm" type="button" title="Toggle Light/Dark theme">☀️ Light Mode</button>
+          <button id="toggleSidebarBtn" class="btn btn-ghost btn-sm" type="button" title="Show/Hide left menu">☰ Hide Menu</button>
+        </div>
+
+        <div class="customize-divider"></div>
+        <div class="customize-title">Customize UI</div>
+        <label class="customize-row">
+          <span>Target</span>
+          <select id="customizeTargetSelect">
+            <option value="bg">Background</option>
+            <option value="surface">Toolbar / Sidebar</option>
+            <option value="btn">New Habit Button</option>
+          </select>
+        </label>
+        <label class="customize-row">
+          <span>Color</span>
+          <input id="customizeColorPicker" type="color" value="#0b1020" aria-label="Element color" />
+        </label>
+        <label class="customize-row">
+          <span>Menu Width</span>
+          <input id="sidebarWidthSlider" type="range" min="72" max="360" step="4" value="270" aria-label="Menu width" />
+        </label>
+        <div class="customize-presets">
+          <button type="button" class="btn btn-ghost btn-sm" data-menu-width="76">Thin</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-menu-width="220">Normal</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-menu-width="320">Wide</button>
+        </div>
+        <div class="customize-footer">
+          <button id="customizeResetBtn" class="btn btn-ghost btn-sm" type="button">Reset All</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chart Settings Modal (for Central & Per-Habit Charts) -->
+  <div id="chartSettingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="chartSettingsTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="chartSettingsTitle">⚙️ Chart Settings</h2>
+        <button id="closeChartSettingsBtn" class="btn btn-icon" type="button" aria-label="Close">✕</button>
+      </div>
+      <form id="chartSettingsForm" class="modal-form">
+        <input type="hidden" id="chartSettingsKeyInput" />
+
+        <label class="field">
+          <span>Chart Name</span>
+          <input id="chartSettingsNameInput" type="text" maxlength="60" required />
+        </label>
+
+        <div class="field-row">
+          <label class="field">
+            <span>Chart Type</span>
+            <select id="chartSettingsTypeInput">
+              <option value="plot">Plot X / Y (Line)</option>
+              <option value="column">Column (Bars)</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span>Interval</span>
+            <select id="chartSettingsDaysInput">
+              <option value="1">1 Day</option>
+              <option value="7">7 Days</option>
+              <option value="14">14 Days</option>
+              <option value="30">30 Days</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Chart Color</span>
+          <div class="color-row">
+            <input id="chartSettingsColorInput" type="color" value="#00f0ff" aria-label="Chart color" />
+          </div>
+        </label>
+
+        <div class="modal-actions" style="justify-content: space-between;">
+          <button id="chartSettingsRemoveBtn" class="btn btn-danger-ghost btn-sm" type="button">✕ Remove Chart</button>
+          <div style="display:flex;gap:8px;">
+            <button id="cancelChartSettingsBtn" class="btn btn-ghost btn-sm" type="button">Cancel</button>
+            <button class="btn btn-primary btn-sm" type="submit">Save</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
